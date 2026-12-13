@@ -159,7 +159,7 @@ Nexcruit/
 
 ---
 
-## 7. How to Compile and Run
+## 7. How to Compile and Run (Final Upgrade)
 
 The application runs directly in the VS Code Terminal using native PowerShell commands:
 
@@ -170,19 +170,22 @@ Ensure you are in `c:\Users\galho\OneDrive\Desktop\Nexcruit`.
 ```powershell
 $env:PATH = "C:\Program Files\Java\jdk-26.0.1\bin;$env:PATH"
 if (!(Test-Path bin)) { New-Item -ItemType Directory -Path bin }
-$javaFiles = Get-ChildItem -Recurse -Path src -Filter *.java | Select-Object -ExpandProperty FullName
-javac -d bin -cp src $javaFiles
+$javaFiles = Get-ChildItem -Recurse -Path src, shanaya -Filter *.java | Select-Object -ExpandProperty FullName
+javac -d bin -cp "src;shanaya;lib/*" $javaFiles
 ```
 
-### Step 3: Run the Automated Test Suite (Optional Verification)
+### Step 3: Run Automated Verification Suites
 ```powershell
-java -cp bin test.NexcruitTestSuite
+java -cp "bin;lib/*" test.NexcruitTestSuite
+java -cp "bin;lib/*" test.FinalUpgradeVerificationSuite
 ```
-*(Executes 43 tests verifying all 4 modules, matching algorithms, CGPA exclusions, and persistence with 100% pass rate).*
 
-### Step 4: Run the Interactive Terminal Application
+### Step 4: Configure Optional MySQL Connection (No Hardcoded Passwords)
+Copy `config/db.properties.example` to `config/db.properties` and set your local MySQL credentials, OR set environment variables (`NEXCRUIT_DB_URL`, `NEXCRUIT_DB_USER`, `NEXCRUIT_DB_PASSWORD`), OR configure credentials interactively from **Menu 6 (Database, CSV & Backup Management)**. Schema SQL is provided in `database/schema.sql`.
+
+### Step 5: Run the Interactive Terminal Application
 ```powershell
-java -cp bin Main
+java -cp "bin;lib/*" Main
 ```
 
 ---

@@ -1,0 +1,8 @@
+# Nexcruit MySQL Database Configuration Template
+# Copy this file to config/db.properties and set your local MySQL credentials,
+# OR set environment variables: NEXCRUIT_DB_URL, NEXCRUIT_DB_USER, NEXCRUIT_DB_PASSWORD
+# NOTE: config/db.properties is ignored by .gitignore and will never be committed.
+
+db.url=jdbc:mysql://localhost:3306/nexcruit_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+db.user=root
+db.password=

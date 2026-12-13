@@ -1,5 +1,7 @@
 package auth;
 
+import utils.PasswordHasher;
+
 import java.io.Serializable;
 
 /**
@@ -17,28 +19,27 @@ public abstract class User implements Serializable {
     private String userId;
     private String name;
     private String email;
-    private String password;
-    private String role; // "CANDIDATE", "RECRUITER", or "ADMIN"
+    private String password; // Stores SHA-256 hash for security
+    private String role;     // "CANDIDATE", "RECRUITER", or "ADMIN"
+    private boolean deactivated; // Defaults to false so legacy serialized users stay active
 
-    // Constructor to initialize common user data
+    // Constructor to initialize common user data (hashes plain passwords automatically)
     public User(String userId, String name, String email, String password, String role) {
         this.userId = userId;
         this.name = name;
         this.email = email;
-        this.password = password;
+        setPassword(password);
         this.role = role;
+        this.deactivated = false;
     }
 
     // Abstract method: Every subclass must implement its own way of showing profile details.
     // Concept used: Polymorphism
     public abstract void displayProfile();
 
-    // Helper method to verify passwords during login
+    // Helper method to verify passwords safely using PasswordHasher
     public boolean checkPassword(String inputPassword) {
-        if (this.password == null || inputPassword == null) {
-            return false;
-        }
-        return this.password.equals(inputPassword);
+        return PasswordHasher.verifyPassword(inputPassword, this.password);
     }
 
     // Getters and Setters
@@ -71,7 +72,13 @@ public abstract class User implements Serializable {
     }
 
     public void setPassword(String password) {
-        this.password = password;
+        if (password == null) {
+            this.password = "";
+        } else if (PasswordHasher.isHashed(password)) {
+            this.password = password;
+        } else {
+            this.password = PasswordHasher.hashPassword(password);
+        }
     }
 
     public String getRole() {
@@ -82,8 +89,17 @@ public abstract class User implements Serializable {
         this.role = role;
     }
 
+    public boolean isActive() {
+        return !deactivated;
+    }
+
+    public void setActive(boolean active) {
+        this.deactivated = !active;
+    }
+
     @Override
     public String toString() {
-        return "[" + role + "] ID: " + userId + " | Name: " + name + " | Email: " + email;
+        return "[" + role + "] ID: " + userId + " | Name: " + name + " | Email: " + email
+                + " | Status: " + (isActive() ? "ACTIVE" : "DEACTIVATED");
     }
 }
