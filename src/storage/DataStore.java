@@ -1,6 +1,7 @@
 package storage;
 
 import applications.Application;
+import auth.LoginRecord;
 import auth.User;
 import interviews.Interview;
 import jobs.Job;
@@ -8,12 +9,7 @@ import jobs.Job;
 import java.io.Serializable;
 import java.util.ArrayList;
 
-/**
- * Composite container object that holds all system data to be saved to disk.
- * Concepts used:
- * - ArrayList
- * - Serializable
- */
+
 public class DataStore implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -21,12 +17,14 @@ public class DataStore implements Serializable {
     private ArrayList<Job> jobs;
     private ArrayList<Application> applications;
     private ArrayList<Interview> interviews;
+    private ArrayList<LoginRecord> loginHistory;
 
     public DataStore() {
         this.users = new ArrayList<User>();
         this.jobs = new ArrayList<Job>();
         this.applications = new ArrayList<Application>();
         this.interviews = new ArrayList<Interview>();
+        this.loginHistory = new ArrayList<LoginRecord>();
     }
 
     public DataStore(ArrayList<User> users, ArrayList<Job> jobs,
@@ -35,6 +33,7 @@ public class DataStore implements Serializable {
         this.jobs = (jobs != null) ? jobs : new ArrayList<Job>();
         this.applications = (applications != null) ? applications : new ArrayList<Application>();
         this.interviews = (interviews != null) ? interviews : new ArrayList<Interview>();
+        this.loginHistory = new ArrayList<LoginRecord>();
     }
 
     public ArrayList<User> getUsers() {
@@ -67,5 +66,16 @@ public class DataStore implements Serializable {
 
     public void setInterviews(ArrayList<Interview> interviews) {
         this.interviews = interviews;
+    }
+
+    public ArrayList<LoginRecord> getLoginHistory() {
+        if (loginHistory == null) {
+            loginHistory = new ArrayList<LoginRecord>();
+        }
+        return loginHistory;
+    }
+
+    public void setLoginHistory(ArrayList<LoginRecord> loginHistory) {
+        this.loginHistory = (loginHistory != null) ? loginHistory : new ArrayList<LoginRecord>();
     }
 }

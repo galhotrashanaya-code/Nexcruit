@@ -20,27 +20,21 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 
-/**
- * Handles File Handling and Object Serialization using standard Java I/O streams.
- * Concepts used:
- * - File Handling (File class, mkdirs())
- * - Object Serialization (ObjectOutputStream and ObjectInputStream)
- * - Exception Handling (IOException, ClassNotFoundException)
- */
+
 public class FileManager {
 
     private static final String DATA_DIR = "data";
     private static final String DATA_FILE = "data" + File.separator + "nexcruit_data.dat";
 
     public FileManager() {
-        // Ensure data directory exists
+        
         File dir = new File(DATA_DIR);
         if (!dir.exists()) {
             dir.mkdirs();
         }
     }
 
-    // Saves the entire application state into a binary file
+    
     public boolean saveData(AuthManager authManager, JobManager jobManager,
                             ApplicationManager applicationManager, InterviewManager interviewManager) {
         DataStore store = new DataStore(
@@ -49,6 +43,7 @@ public class FileManager {
                 applicationManager.getAllApplications(),
                 interviewManager.getAllInterviews()
         );
+        store.setLoginHistory(authManager.getLoginHistory());
 
         File dir = new File(DATA_DIR);
         if (!dir.exists()) {
@@ -68,13 +63,13 @@ public class FileManager {
         }
     }
 
-    // Loads previously saved application data or seeds default demo data if no file exists
+    
     public DataStore loadData() {
         File file = new File(DATA_FILE);
         if (!file.exists() || file.length() == 0) {
             ConsoleUI.printInfo("Initializing starter accounts and sample job data...");
             DataStore starter = createInitialSeedData();
-            // Automatically save starter data so file is created
+        
             try {
                 FileOutputStream fileOut = new FileOutputStream(DATA_FILE);
                 ObjectOutputStream out = new ObjectOutputStream(fileOut);

@@ -1,10 +1,7 @@
 package auth;
 
 /**
- * Subclass representing a Corporate Recruiter or Hiring Manager.
- * Concepts used:
- * - Inheritance (extends User)
- * - Method Overriding (implements displayProfile())
+ * Represents a Recruiter user in the Nexcruit system.
  */
 public class Recruiter extends User {
     private static final long serialVersionUID = 1L;
@@ -25,11 +22,12 @@ public class Recruiter extends User {
     public void displayProfile() {
         System.out.println("----------------- RECRUITER PROFILE -----------------");
         System.out.println("Recruiter ID   : " + getUserId());
+        System.out.println("Account Status : " + getStatusLabel());
         System.out.println("Full Name      : " + getName());
         System.out.println("Work Email     : " + getEmail());
         System.out.println("Company Name   : " + companyName);
         System.out.println("Department     : " + department);
-        System.out.println("Contact Number : " + (contactNumber != null ? contactNumber : "Not provided"));
+        System.out.println("Contact Number : " + (contactNumber != null && !contactNumber.isEmpty() ? contactNumber : "Not provided"));
         System.out.println("-----------------------------------------------------");
     }
 

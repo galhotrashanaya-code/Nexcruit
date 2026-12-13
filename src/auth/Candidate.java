@@ -1,27 +1,20 @@
 package auth;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 
 /**
- * Subclass representing a Job Candidate (Applicant).
- * Inherits common attributes from User and adds academic and technical skill details.
- * Concepts used:
- * - Inheritance (extends User)
- * - Method Overriding (implements displayProfile())
- * - Method Overloading (multiple updateProfile() and constructor variants)
- * - ArrayList (stores list of technical skills)
+ * Represents a Candidate user in the Nexcruit system.
  */
 public class Candidate extends User {
     private static final long serialVersionUID = 1L;
 
-    // Candidate-specific attributes
     private String phone;
     private String education;
     private double cgpa;
     private int experienceYears;
     private ArrayList<String> skills;
 
-    // Constructor without pre-existing skills list
     public Candidate(String userId, String name, String email, String password,
                      String phone, String education, double cgpa, int experienceYears) {
         super(userId, name, email, password, "CANDIDATE");
@@ -32,7 +25,6 @@ public class Candidate extends User {
         this.skills = new ArrayList<String>();
     }
 
-    // Overloaded Constructor with pre-existing skills list
     public Candidate(String userId, String name, String email, String password,
                      String phone, String education, double cgpa, int experienceYears,
                      ArrayList<String> skills) {
@@ -41,18 +33,33 @@ public class Candidate extends User {
         this.education = education;
         this.cgpa = cgpa;
         this.experienceYears = experienceYears;
-        if (skills != null) {
-            this.skills = new ArrayList<String>(skills);
-        } else {
-            this.skills = new ArrayList<String>();
-        }
+        this.skills = normalizeSkills(skills);
     }
 
-    // Overriding abstract method from User class
+    private ArrayList<String> normalizeSkills(ArrayList<String> rawSkills) {
+        ArrayList<String> cleanList = new ArrayList<String>();
+        if (rawSkills == null) {
+            return cleanList;
+        }
+        HashSet<String> seenLower = new HashSet<String>();
+        for (String skill : rawSkills) {
+            if (skill != null && !skill.trim().isEmpty()) {
+                String trimmed = skill.trim();
+                String key = trimmed.toLowerCase();
+                if (!seenLower.contains(key)) {
+                    seenLower.add(key);
+                    cleanList.add(trimmed);
+                }
+            }
+        }
+        return cleanList;
+    }
+
     @Override
     public void displayProfile() {
         System.out.println("----------------- CANDIDATE PROFILE -----------------");
         System.out.println("Candidate ID     : " + getUserId());
+        System.out.println("Account Status   : " + getStatusLabel());
         System.out.println("Full Name        : " + getName());
         System.out.println("Email Address    : " + getEmail());
         System.out.println("Phone Number     : " + (phone != null && !phone.isEmpty() ? phone : "Not specified"));
@@ -68,7 +75,6 @@ public class Candidate extends User {
         System.out.println("-----------------------------------------------------");
     }
 
-    // Method Overloading: Update basic profile details
     public void updateProfile(String name, String phone, String education, double cgpa, int experienceYears) {
         setName(name);
         this.phone = phone;
@@ -77,17 +83,11 @@ public class Candidate extends User {
         this.experienceYears = experienceYears;
     }
 
-    // Method Overloading: Update profile details including skills list
     public void updateProfile(String name, String phone, String education, double cgpa, int experienceYears, ArrayList<String> skills) {
         updateProfile(name, phone, education, cgpa, experienceYears);
-        if (skills != null) {
-            this.skills = new ArrayList<String>(skills);
-        } else {
-            this.skills = new ArrayList<String>();
-        }
+        this.skills = normalizeSkills(skills);
     }
 
-    // Adds a skill avoiding duplicates using simple case-insensitive comparison
     public void addSkill(String skill) {
         if (skill == null || skill.trim().isEmpty()) {
             return;
@@ -95,13 +95,12 @@ public class Candidate extends User {
         String cleanSkill = skill.trim();
         for (String existing : skills) {
             if (existing.equalsIgnoreCase(cleanSkill)) {
-                return; // Skill already present
+                return;
             }
         }
         skills.add(cleanSkill);
     }
 
-    // Getters and Setters
     public String getPhone() {
         return phone;
     }
@@ -139,10 +138,6 @@ public class Candidate extends User {
     }
 
     public void setSkills(ArrayList<String> skills) {
-        if (skills != null) {
-            this.skills = new ArrayList<String>(skills);
-        } else {
-            this.skills = new ArrayList<String>();
-        }
+        this.skills = normalizeSkills(skills);
     }
 }

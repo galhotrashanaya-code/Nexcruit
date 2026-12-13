@@ -1,11 +1,15 @@
 import auth.Admin;
 import auth.AuthManager;
+import auth.Authenticatable;
 import auth.Candidate;
+import auth.LoginRecord;
 import auth.Recruiter;
 import auth.User;
 import applications.Application;
 import applications.ApplicationManager;
+import exceptions.AccountInactiveException;
 import exceptions.DuplicateApplicationException;
+import exceptions.DuplicateEmailException;
 import exceptions.InvalidInputException;
 import exceptions.UserNotFoundException;
 import interviews.Interview;
@@ -21,6 +25,7 @@ import storage.DataStore;
 import storage.FileManager;
 import utils.ApplicationStatus;
 import utils.ConsoleUI;
+import utils.InputValidator;
 
 import java.util.ArrayList;
 import java.util.Scanner;
@@ -40,6 +45,7 @@ public class Main {
 
     // Core Managers
     private static AuthManager authManager;
+    private static Authenticatable authService; // Interface reference for polymorphic auth access
     private static JobManager jobManager;
     private static ApplicationManager applicationManager;
     private static InterviewManager interviewManager;
@@ -84,6 +90,7 @@ public class Main {
     // Loads data from file into managers
     private static void initializeApplication() {
         authManager = new AuthManager();
+        authService = authManager;
         jobManager = new JobManager();
         applicationManager = new ApplicationManager();
         interviewManager = new InterviewManager();
@@ -92,6 +99,7 @@ public class Main {
 
         DataStore store = fileManager.loadData();
         authManager.restoreUsers(store.getUsers());
+        authManager.restoreLoginHistory(store.getLoginHistory());
         jobManager.restoreJobs(store.getJobs());
         applicationManager.restoreApplications(store.getApplications());
         interviewManager.restoreInterviews(store.getInterviews());
@@ -113,66 +121,54 @@ public class Main {
 
     private static boolean showMainMenu() {
         ConsoleUI.printHeader("Main Menu");
-        System.out.println(" 1. Register New Account");
-        System.out.println(" 2. Login to Account");
-        System.out.println(" 3. Exit Application");
+        System.out.println(" 1. Candidate Registration");
+        System.out.println(" 2. Recruiter Registration");
+        System.out.println(" 3. Login");
+        System.out.println(" 4. Update Password");
+        System.out.println(" 5. Exit");
         ConsoleUI.printDivider();
 
-        int choice = ConsoleUI.readInt(scanner, "Enter your choice [1-3]: ", 1, 3);
+        int choice = ConsoleUI.readInt(scanner, "Enter your choice [1-5]: ", 1, 5);
         switch (choice) {
             case 1:
-                handleRegistration();
+                handleCandidateRegistration();
                 break;
             case 2:
-                handleLogin();
+                handleRecruiterRegistration();
                 break;
             case 3:
+                handleLoginMenu();
+                break;
+            case 4:
+                handleUpdatePassword(null);
+                break;
+            case 5:
                 return false;
         }
         return true;
     }
 
-    private static void handleRegistration() {
-        ConsoleUI.printHeader("User Registration");
-        System.out.println("Select Account Type:");
-        System.out.println(" 1. Candidate (Job Seeker)");
-        System.out.println(" 2. Recruiter (Hiring Manager)");
-        System.out.println(" 3. Back to Main Menu");
-        ConsoleUI.printDivider();
-
-        int roleChoice = ConsoleUI.readInt(scanner, "Choose role [1-3]: ", 1, 3);
-        if (roleChoice == 3) return;
-
+    private static void handleCandidateRegistration() {
+        ConsoleUI.printHeader("Candidate Registration");
         String name = ConsoleUI.readString(scanner, "Enter Full Name: ", true);
         String email = ConsoleUI.readEmail(scanner, "Enter Email Address: ");
-        String password = ConsoleUI.readString(scanner, "Enter Password (min 4 chars): ", true);
+        String password = ConsoleUI.readString(scanner, "Enter Password (min 4 chars, no spaces): ", true);
+        String phone = ConsoleUI.readString(scanner, "Enter Phone Number (optional, 7-15 digits): ", false);
+        String education = ConsoleUI.readString(scanner, "Enter Highest Qualification (e.g. B.Tech CS): ", true);
+        double cgpa = ConsoleUI.readDouble(scanner, "Enter Cumulative CGPA [0.0 - 10.0]: ", 0.0, 10.0);
+        int expYears = ConsoleUI.readInt(scanner, "Enter Years of Experience [0 - 50]: ", 0, 50);
+
+        System.out.print("Enter Technical Skills (comma-separated, e.g. Java, SQL, Git): ");
+        String skillsInput = scanner.hasNextLine() ? scanner.nextLine() : "";
+        ArrayList<String> skills = parseCommaSeparated(skillsInput);
 
         try {
-            if (roleChoice == 1) {
-                String phone = ConsoleUI.readString(scanner, "Enter Phone Number: ", false);
-                String education = ConsoleUI.readString(scanner, "Enter Highest Qualification (e.g. B.Tech CS): ", true);
-                double cgpa = ConsoleUI.readDouble(scanner, "Enter Cumulative CGPA [0.0 - 10.0]: ", 0.0, 10.0);
-                int expYears = ConsoleUI.readInt(scanner, "Enter Years of Experience [0 - 50]: ", 0, 50);
-
-                System.out.print("Enter Technical Skills (comma-separated, e.g. Java, SQL, Git): ");
-                String skillsInput = scanner.nextLine();
-                ArrayList<String> skills = parseCommaSeparated(skillsInput);
-
-                Candidate candidate = authManager.registerCandidate(name, email, password, phone, education, cgpa, expYears, skills);
-                saveApplicationState();
-                ConsoleUI.printSuccess("Candidate registered successfully! Your ID is: " + candidate.getUserId());
-                ConsoleUI.printInfo("You can now login using your email and password.");
-
-            } else if (roleChoice == 2) {
-                String company = ConsoleUI.readString(scanner, "Enter Company Name: ", true);
-                String dept = ConsoleUI.readString(scanner, "Enter Department (e.g. Engineering Talent): ", true);
-                String contact = ConsoleUI.readString(scanner, "Enter Contact Phone: ", false);
-
-                Recruiter recruiter = authManager.registerRecruiter(name, email, password, company, dept, contact);
-                saveApplicationState();
-                ConsoleUI.printSuccess("Recruiter registered successfully! Your ID is: " + recruiter.getUserId());
-                ConsoleUI.printInfo("You can now login using your work email and password.");
-            }
+            Candidate candidate = authManager.registerCandidate(name, email, password, phone, education, cgpa, expYears, skills);
+            saveApplicationState();
+            ConsoleUI.printSuccess("Candidate registered successfully! Your ID is: " + candidate.getUserId());
+            ConsoleUI.printInfo("You can now login using your email and password.");
+        } catch (DuplicateEmailException e) {
+            ConsoleUI.printError("Duplicate Email: " + e.getMessage());
         } catch (InvalidInputException e) {
             ConsoleUI.printError("Registration failed: " + e.getMessage());
         }
@@ -180,18 +176,127 @@ public class Main {
         ConsoleUI.pressEnterToContinue(scanner);
     }
 
-    private static void handleLogin() {
-        ConsoleUI.printHeader("User Login");
+    private static void handleRecruiterRegistration() {
+        ConsoleUI.printHeader("Recruiter Registration");
+        String name = ConsoleUI.readString(scanner, "Enter Full Name: ", true);
+        String email = ConsoleUI.readEmail(scanner, "Enter Work Email Address: ");
+        String password = ConsoleUI.readString(scanner, "Enter Password (min 4 chars, no spaces): ", true);
+        String company = ConsoleUI.readString(scanner, "Enter Company Name: ", true);
+        String dept = ConsoleUI.readString(scanner, "Enter Department (e.g. Engineering Talent): ", true);
+        String contact = ConsoleUI.readString(scanner, "Enter Contact Phone (optional, 7-15 digits): ", false);
+
+        try {
+            Recruiter recruiter = authManager.registerRecruiter(name, email, password, company, dept, contact);
+            saveApplicationState();
+            ConsoleUI.printSuccess("Recruiter registered successfully! Your ID is: " + recruiter.getUserId());
+            ConsoleUI.printInfo("You can now login using your work email and password.");
+        } catch (DuplicateEmailException e) {
+            ConsoleUI.printError("Duplicate Email: " + e.getMessage());
+        } catch (InvalidInputException e) {
+            ConsoleUI.printError("Registration failed: " + e.getMessage());
+        }
+
+        ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void handleLoginMenu() {
+        ConsoleUI.printHeader("Login Portal");
+        System.out.println(" 1. Candidate / Recruiter Login");
+        System.out.println(" 2. Admin Login (Dedicated Admin Portal)");
+        System.out.println(" 3. Back to Main Menu");
+        ConsoleUI.printDivider();
+
+        int choice = ConsoleUI.readInt(scanner, "Choose login option [1-3]: ", 1, 3);
+        if (choice == 1) {
+            handleStandardLogin();
+        } else if (choice == 2) {
+            handleAdminLogin();
+        }
+    }
+
+    private static void handleStandardLogin() {
+        ConsoleUI.printHeader("Candidate / Recruiter Login");
         String email = ConsoleUI.readEmail(scanner, "Enter Registered Email: ");
         String password = ConsoleUI.readString(scanner, "Enter Password: ", true);
 
         try {
-            currentUser = authManager.login(email, password);
+            User loggedIn = authService.login(email, password);
+            if (loggedIn instanceof Admin) {
+                ConsoleUI.printError("Admin accounts must sign in through Option 2: Admin Login.");
+                saveApplicationState();
+                ConsoleUI.pressEnterToContinue(scanner);
+                return;
+            }
+            currentUser = loggedIn;
+            saveApplicationState();
             ConsoleUI.printSuccess("Welcome, " + currentUser.getName() + " [" + currentUser.getRole() + "]!");
+        } catch (AccountInactiveException e) {
+            saveApplicationState();
+            ConsoleUI.printError("Account Inactive: " + e.getMessage());
         } catch (UserNotFoundException e) {
+            saveApplicationState();
             ConsoleUI.printError("Login failed: " + e.getMessage());
         } catch (InvalidInputException e) {
+            saveApplicationState();
             ConsoleUI.printError("Input error: " + e.getMessage());
+        }
+
+        ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void handleAdminLogin() {
+        ConsoleUI.printHeader("Administrator Login");
+        String email = ConsoleUI.readEmail(scanner, "Enter Admin Email: ");
+        String password = ConsoleUI.readString(scanner, "Enter Admin Password: ", true);
+
+        try {
+            currentUser = authService.adminLogin(email, password);
+            saveApplicationState();
+            ConsoleUI.printSuccess("Admin authenticated! Welcome, " + currentUser.getName() + ".");
+        } catch (AccountInactiveException e) {
+            saveApplicationState();
+            ConsoleUI.printError("Account Inactive: " + e.getMessage());
+        } catch (UserNotFoundException e) {
+            saveApplicationState();
+            ConsoleUI.printError("Admin login failed: " + e.getMessage());
+        } catch (InvalidInputException e) {
+            saveApplicationState();
+            ConsoleUI.printError("Access denied: " + e.getMessage());
+        }
+
+        ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void handleUpdatePassword(String prefilledEmail) {
+        ConsoleUI.printHeader("Update Password");
+        String email = (prefilledEmail != null && !prefilledEmail.isEmpty())
+                ? prefilledEmail
+                : ConsoleUI.readEmail(scanner, "Enter Registered Email: ");
+        if (prefilledEmail != null && !prefilledEmail.isEmpty()) {
+            System.out.println("Account Email: " + email);
+        }
+
+        String oldPassword = ConsoleUI.readString(scanner, "Enter Current Password: ", true);
+        System.out.println("Password Requirements: Minimum 6 characters, at least 1 letter and 1 number, no spaces.");
+        String newPassword = ConsoleUI.readString(scanner, "Enter New Password: ", true);
+        String confirmPassword = ConsoleUI.readString(scanner, "Confirm New Password: ", true);
+
+        if (!newPassword.equals(confirmPassword)) {
+            ConsoleUI.printError("New password and confirmation do not match.");
+            ConsoleUI.pressEnterToContinue(scanner);
+            return;
+        }
+
+        try {
+            authService.updatePassword(email, oldPassword, newPassword);
+            saveApplicationState();
+            ConsoleUI.printSuccess("Password updated successfully! Please use your new password on next login.");
+        } catch (AccountInactiveException e) {
+            ConsoleUI.printError("Account Inactive: " + e.getMessage());
+        } catch (UserNotFoundException e) {
+            ConsoleUI.printError("Update failed: " + e.getMessage());
+        } catch (InvalidInputException e) {
+            ConsoleUI.printError("Validation error: " + e.getMessage());
         }
 
         ConsoleUI.pressEnterToContinue(scanner);
@@ -208,10 +313,11 @@ public class Main {
         System.out.println(" 3. Browse Jobs");
         System.out.println(" 4. Apply for Job");
         System.out.println(" 5. Track Applications & Interviews");
-        System.out.println(" 6. Logout");
+        System.out.println(" 6. Update Password");
+        System.out.println(" 7. Logout");
         ConsoleUI.printDivider();
 
-        int choice = ConsoleUI.readInt(scanner, "Enter your choice [1-6]: ", 1, 6);
+        int choice = ConsoleUI.readInt(scanner, "Enter your choice [1-7]: ", 1, 7);
         switch (choice) {
             case 1:
                 candidate.displayProfile();
@@ -230,6 +336,9 @@ public class Main {
                 handleTrackApplications(candidate);
                 break;
             case 6:
+                handleUpdatePassword(candidate.getEmail());
+                break;
+            case 7:
                 currentUser = null;
                 ConsoleUI.printInfo("Logged out successfully.");
                 break;
@@ -241,11 +350,21 @@ public class Main {
 
         System.out.println("Current Name: " + candidate.getName());
         String name = ConsoleUI.readString(scanner, "Enter New Name (leave blank to keep current): ", false);
-        if (name.isEmpty()) name = candidate.getName();
+        if (name.isEmpty()) {
+            name = candidate.getName();
+        } else if (!InputValidator.isValidName(name)) {
+            ConsoleUI.printError("Invalid name. Keeping current name.");
+            name = candidate.getName();
+        }
 
         System.out.println("Current Phone: " + candidate.getPhone());
         String phone = ConsoleUI.readString(scanner, "Enter New Phone (leave blank to keep current): ", false);
-        if (phone.isEmpty()) phone = candidate.getPhone();
+        if (phone.isEmpty()) {
+            phone = candidate.getPhone();
+        } else if (!InputValidator.isValidPhone(phone)) {
+            ConsoleUI.printError("Invalid phone number (must be 7-15 digits). Keeping current phone.");
+            phone = candidate.getPhone();
+        }
 
         System.out.println("Current Education: " + candidate.getEducation());
         String edu = ConsoleUI.readString(scanner, "Enter New Education (leave blank to keep current): ", false);
@@ -431,10 +550,11 @@ public class Main {
         System.out.println(" 6. View Shortlisted Candidates");
         System.out.println(" 7. Interview Management");
         System.out.println(" 8. Generate Reports");
-        System.out.println(" 9. Logout");
+        System.out.println(" 9. Update Password");
+        System.out.println("10. Logout");
         ConsoleUI.printDivider();
 
-        int choice = ConsoleUI.readInt(scanner, "Enter your choice [1-9]: ", 1, 9);
+        int choice = ConsoleUI.readInt(scanner, "Enter your choice [1-10]: ", 1, 10);
         switch (choice) {
             case 1:
                 handleCreateJob(recruiter);
@@ -461,6 +581,9 @@ public class Main {
                 handleGenerateReports(recruiter);
                 break;
             case 9:
+                handleUpdatePassword(recruiter.getEmail());
+                break;
+            case 10:
                 currentUser = null;
                 ConsoleUI.printInfo("Logged out successfully.");
                 break;
@@ -1039,27 +1162,47 @@ public class Main {
     // =========================================================================
 
     private static void showAdminMenu(Admin admin) {
-        ConsoleUI.printHeader("Administrator Control Panel | " + admin.getName());
-        System.out.println(" 1. View All Registered Users");
-        System.out.println(" 2. View Recruiters & Companies");
-        System.out.println(" 3. View System Recruitment Statistics");
-        System.out.println(" 4. Logout");
+        ConsoleUI.printHeader("Administrator Control Panel | " + admin.getName() + " (" + admin.getUserId() + ")");
+        System.out.println(" 1. View Total Users & All Registered Accounts");
+        System.out.println(" 2. View All Registered Candidates & Recruiters");
+        System.out.println(" 3. Search Users (by Name, Email, or Role)");
+        System.out.println(" 4. View Complete User Profile");
+        System.out.println(" 5. Deactivate / Reactivate User Account");
+        System.out.println(" 6. View Login Activity & History");
+        System.out.println(" 7. View System Recruitment Statistics");
+        System.out.println(" 8. Update My Password");
+        System.out.println(" 9. Logout");
         ConsoleUI.printDivider();
 
-        int choice = ConsoleUI.readInt(scanner, "Enter choice [1-4]: ", 1, 4);
+        int choice = ConsoleUI.readInt(scanner, "Enter choice [1-9]: ", 1, 9);
         switch (choice) {
             case 1:
                 handleAdminViewUsers();
                 break;
             case 2:
-                handleAdminViewRecruiters();
+                handleAdminViewCandidatesAndRecruiters();
                 break;
             case 3:
+                handleAdminSearchUsers();
+                break;
+            case 4:
+                handleAdminViewUserProfile();
+                break;
+            case 5:
+                handleAdminManageUserStatus(admin);
+                break;
+            case 6:
+                handleAdminViewLoginHistory();
+                break;
+            case 7:
                 reportManager.printExecutiveSummary();
                 reportManager.printJobWiseReport();
                 ConsoleUI.pressEnterToContinue(scanner);
                 break;
-            case 4:
+            case 8:
+                handleUpdatePassword(admin.getEmail());
+                break;
+            case 9:
                 currentUser = null;
                 ConsoleUI.printInfo("Admin logged out successfully.");
                 break;
@@ -1067,37 +1210,198 @@ public class Main {
     }
 
     private static void handleAdminViewUsers() {
-        ConsoleUI.printHeader("System Registered Users");
-        ArrayList<User> users = authManager.getAllUsers();
-        System.out.printf("%-10s | %-12s | %-22s | %-26s%n", "User ID", "Role", "Name", "Email");
+        ConsoleUI.printHeader("System Registered Users & Summary");
+        System.out.print(authManager.buildUserSummaryReport());
         ConsoleUI.printDivider();
-        for (User u : users) {
-            String name = u.getName();
-            if (name.length() > 22) name = name.substring(0, 19) + "...";
-            System.out.printf("%-10s | %-12s | %-22s | %-26s%n",
-                    u.getUserId(), u.getRole(), name, u.getEmail());
+
+        ArrayList<User> users = authService.getAllUsers();
+        printUserTable(users);
+        ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void handleAdminViewCandidatesAndRecruiters() {
+        ConsoleUI.printHeader("Registered Candidates & Recruiters");
+
+        ArrayList<Candidate> candidates = authManager.getCandidates();
+        System.out.println("REGISTERED CANDIDATES (" + candidates.size() + "):");
+        if (candidates.isEmpty()) {
+            System.out.println("  No candidates registered.");
+        } else {
+            System.out.printf("%-10s | %-20s | %-24s | %-18s | %-5s | %s%n",
+                    "Cand ID", "Name", "Email", "Education", "CGPA", "Status");
+            ConsoleUI.printDivider();
+            for (Candidate c : candidates) {
+                String name = c.getName().length() > 20 ? c.getName().substring(0, 17) + "..." : c.getName();
+                String edu = c.getEducation() != null ? c.getEducation() : "N/A";
+                if (edu.length() > 18) edu = edu.substring(0, 15) + "...";
+                System.out.printf("%-10s | %-20s | %-24s | %-18s | %4.2f | %s%n",
+                        c.getUserId(), name, c.getEmail(), edu, c.getCgpa(), c.getStatusLabel());
+            }
+        }
+
+        System.out.println();
+        ArrayList<Recruiter> recruiters = authManager.getRecruiters();
+        System.out.println("REGISTERED RECRUITERS (" + recruiters.size() + "):");
+        if (recruiters.isEmpty()) {
+            System.out.println("  No recruiters registered.");
+        } else {
+            System.out.printf("%-10s | %-18s | %-22s | %-16s | %-24s | %s%n",
+                    "Rec ID", "Name", "Company", "Department", "Email", "Status");
+            ConsoleUI.printDivider();
+            for (Recruiter r : recruiters) {
+                String name = r.getName().length() > 18 ? r.getName().substring(0, 15) + "..." : r.getName();
+                String comp = r.getCompanyName().length() > 22 ? r.getCompanyName().substring(0, 19) + "..." : r.getCompanyName();
+                String dept = r.getDepartment().length() > 16 ? r.getDepartment().substring(0, 13) + "..." : r.getDepartment();
+                System.out.printf("%-10s | %-18s | %-22s | %-16s | %-24s | %s%n",
+                        r.getUserId(), name, comp, dept, r.getEmail(), r.getStatusLabel());
+            }
         }
         ConsoleUI.pressEnterToContinue(scanner);
     }
 
-    private static void handleAdminViewRecruiters() {
-        ConsoleUI.printHeader("Registered Corporate Recruiters");
-        ArrayList<Recruiter> recruiters = authManager.getRecruiters();
-        System.out.printf("%-10s | %-20s | %-24s | %-18s | %s%n",
-                "Recruiter", "Name", "Company", "Department", "Email");
+    private static void handleAdminSearchUsers() {
+        ConsoleUI.printHeader("Search Users");
+        System.out.println(" 1. Search by Name");
+        System.out.println(" 2. Search by Email");
+        System.out.println(" 3. Filter by Role (CANDIDATE / RECRUITER / ADMIN)");
+        System.out.println(" 4. Combined Search (Keyword + Optional Role)");
+        System.out.println(" 5. Back");
         ConsoleUI.printDivider();
-        for (Recruiter r : recruiters) {
-            String name = r.getName();
-            if (name.length() > 20) name = name.substring(0, 17) + "...";
-            String comp = r.getCompanyName();
-            if (comp.length() > 24) comp = comp.substring(0, 21) + "...";
-            String dept = r.getDepartment();
-            if (dept.length() > 18) dept = dept.substring(0, 15) + "...";
 
-            System.out.printf("%-10s | %-20s | %-24s | %-18s | %s%n",
-                    r.getUserId(), name, comp, dept, r.getEmail());
+        int choice = ConsoleUI.readInt(scanner, "Choose search option [1-5]: ", 1, 5);
+        if (choice == 5) return;
+
+        ArrayList<User> results = new ArrayList<User>();
+        try {
+            switch (choice) {
+                case 1:
+                    String nameQuery = ConsoleUI.readString(scanner, "Enter Name (or partial name): ", true);
+                    results = authManager.searchUsersByName(nameQuery);
+                    break;
+                case 2:
+                    String emailQuery = ConsoleUI.readString(scanner, "Enter Email (or partial email): ", true);
+                    results = authManager.searchUsersByEmail(emailQuery);
+                    break;
+                case 3:
+                    String role = ConsoleUI.readString(scanner, "Enter Role [CANDIDATE / RECRUITER / ADMIN]: ", true);
+                    results = authManager.searchUsersByRole(role);
+                    break;
+                case 4:
+                    String keyword = ConsoleUI.readString(scanner, "Enter Name/Email keyword (or leave blank): ", false);
+                    String roleOpt = ConsoleUI.readString(scanner, "Enter Role filter (leave blank for all): ", false);
+                    results = authManager.searchUsers(keyword, roleOpt);
+                    break;
+            }
+
+            System.out.println("\nSearch Results (" + results.size() + " found):");
+            printUserTable(results);
+        } catch (InvalidInputException e) {
+            ConsoleUI.printError(e.getMessage());
         }
+
         ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void handleAdminViewUserProfile() {
+        ConsoleUI.printHeader("View Complete User Profile");
+        String identifier = ConsoleUI.readString(scanner, "Enter User ID (e.g. CAN-101) or Email: ", true);
+        User user = authManager.findUserByIdOrEmail(identifier);
+
+        if (user == null) {
+            ConsoleUI.printError("No user found matching: " + identifier);
+        } else {
+            // Polymorphic dispatch: invokes Candidate, Recruiter, or Admin displayProfile()
+            user.displayProfile();
+            System.out.println("Failed Login Attempts (since last success): " + authManager.getFailedLoginAttempts(user.getEmail()));
+        }
+
+        ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void handleAdminManageUserStatus(Admin admin) {
+        ConsoleUI.printHeader("Manage User Account Status");
+        printUserTable(authService.getAllUsers());
+        ConsoleUI.printDivider();
+
+        String identifier = ConsoleUI.readString(scanner, "Enter User ID or Email to manage (or CANCEL): ", true);
+        if (identifier.equalsIgnoreCase("CANCEL")) return;
+
+        User target = authManager.findUserByIdOrEmail(identifier);
+        if (target == null) {
+            ConsoleUI.printError("User not found: " + identifier);
+            ConsoleUI.pressEnterToContinue(scanner);
+            return;
+        }
+
+        System.out.println("Selected User: " + target.toString());
+        System.out.println(" 1. Deactivate Account");
+        System.out.println(" 2. Reactivate Account");
+        System.out.println(" 3. Cancel");
+        int action = ConsoleUI.readInt(scanner, "Choose action [1-3]: ", 1, 3);
+
+        try {
+            if (action == 1) {
+                authService.deactivateUser(target.getUserId(), admin.getUserId());
+                saveApplicationState();
+                ConsoleUI.printSuccess("Account " + target.getUserId() + " (" + target.getEmail() + ") has been DEACTIVATED.");
+            } else if (action == 2) {
+                authService.reactivateUser(target.getUserId());
+                saveApplicationState();
+                ConsoleUI.printSuccess("Account " + target.getUserId() + " (" + target.getEmail() + ") has been REACTIVATED.");
+            }
+        } catch (UserNotFoundException e) {
+            ConsoleUI.printError(e.getMessage());
+        } catch (InvalidInputException e) {
+            ConsoleUI.printError(e.getMessage());
+        }
+
+        ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void handleAdminViewLoginHistory() {
+        ConsoleUI.printHeader("Login Activity & Audit History");
+        System.out.println(" 1. View All Login Activity (Latest First)");
+        System.out.println(" 2. Filter Login History by Username (Email)");
+        System.out.println(" 3. Back");
+        ConsoleUI.printDivider();
+
+        int choice = ConsoleUI.readInt(scanner, "Select option [1-3]: ", 1, 3);
+        if (choice == 1) {
+            System.out.println(authManager.buildLoginHistoryReport());
+        } else if (choice == 2) {
+            String emailQuery = ConsoleUI.readString(scanner, "Enter Username/Email to filter: ", true);
+            ArrayList<LoginRecord> filtered = authManager.getLoginHistoryByUsername(emailQuery);
+            if (filtered.isEmpty()) {
+                System.out.println("No login activity found matching: " + emailQuery);
+            } else {
+                System.out.printf("%-9s | %-19s | %-8s | %-24s | %-10s | %-7s | %s%n",
+                        "Log ID", "Date & Time", "User ID", "Username (Email)", "Role", "Status", "Details");
+                ConsoleUI.printDivider();
+                for (int i = filtered.size() - 1; i >= 0; i--) {
+                    System.out.println(filtered.get(i).toFormattedSummary());
+                }
+            }
+        } else {
+            return;
+        }
+
+        ConsoleUI.pressEnterToContinue(scanner);
+    }
+
+    private static void printUserTable(ArrayList<User> users) {
+        if (users == null || users.isEmpty()) {
+            System.out.println("  No users found.");
+            return;
+        }
+        System.out.printf("%-10s | %-12s | %-22s | %-26s | %s%n",
+                "User ID", "Role", "Name", "Email", "Status");
+        ConsoleUI.printDivider();
+        for (User u : users) {
+            String name = u.getName();
+            if (name.length() > 22) name = name.substring(0, 19) + "...";
+            System.out.printf("%-10s | %-12s | %-22s | %-26s | %s%n",
+                    u.getUserId(), u.getRole(), name, u.getEmail(), u.getStatusLabel());
+        }
     }
 
     // =========================================================================

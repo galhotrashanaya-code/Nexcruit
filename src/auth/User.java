@@ -4,44 +4,57 @@ import java.io.Serializable;
 
 /**
  * Abstract base class representing a generic user in the Nexcruit system.
- * Concepts used:
- * - Abstraction (cannot be instantiated directly)
- * - Encapsulation (private variables with getters and setters)
- * - Inheritance (parent class for Candidate, Recruiter, and Admin)
- * - Serializable (allows saving user objects to file)
+ * Demonstrates Abstraction, Encapsulation, Inheritance, and Wrapper class usage.
  */
 public abstract class User implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    // Private fields for encapsulation
     private String userId;
     private String name;
     private String email;
-    private String password;
-    private String role; // "CANDIDATE", "RECRUITER", or "ADMIN"
+    private String password; // Stored as salted SHA-256 hash
+    private String role;
+    private Boolean accountActive; // Wrapper class Boolean; null-safe for legacy serialized data
 
-    // Constructor to initialize common user data
     public User(String userId, String name, String email, String password, String role) {
         this.userId = userId;
         this.name = name;
         this.email = email;
-        this.password = password;
+        this.password = (password != null) ? PasswordHasher.hashPassword(password) : null;
         this.role = role;
+        this.accountActive = Boolean.TRUE;
     }
 
-    // Abstract method: Every subclass must implement its own way of showing profile details.
-    // Concept used: Polymorphism
     public abstract void displayProfile();
 
-    // Helper method to verify passwords during login
+    /**
+     * Verifies an input password against the stored hash.
+     * Transparently upgrades legacy plaintext passwords upon successful match.
+     */
     public boolean checkPassword(String inputPassword) {
         if (this.password == null || inputPassword == null) {
             return false;
         }
-        return this.password.equals(inputPassword);
+        boolean matched = PasswordHasher.verifyPassword(inputPassword, this.password);
+        if (matched && !PasswordHasher.isHashed(this.password)) {
+            this.password = PasswordHasher.hashPassword(inputPassword);
+        }
+        return matched;
     }
 
-    // Getters and Setters
+    public boolean isActive() {
+        // Default null to true so older serialized .dat files remain active
+        return accountActive == null || accountActive.booleanValue();
+    }
+
+    public void setActive(boolean active) {
+        this.accountActive = Boolean.valueOf(active);
+    }
+
+    public String getStatusLabel() {
+        return isActive() ? "ACTIVE" : "INACTIVE";
+    }
+
     public String getUserId() {
         return userId;
     }
@@ -71,7 +84,7 @@ public abstract class User implements Serializable {
     }
 
     public void setPassword(String password) {
-        this.password = password;
+        this.password = (password != null) ? PasswordHasher.hashPassword(password) : null;
     }
 
     public String getRole() {
@@ -84,6 +97,11 @@ public abstract class User implements Serializable {
 
     @Override
     public String toString() {
-        return "[" + role + "] ID: " + userId + " | Name: " + name + " | Email: " + email;
+        StringBuilder sb = new StringBuilder();
+        sb.append("[").append(role).append("] ID: ").append(userId)
+          .append(" | Name: ").append(name)
+          .append(" | Email: ").append(email)
+          .append(" | Status: ").append(getStatusLabel());
+        return sb.toString();
     }
 }
