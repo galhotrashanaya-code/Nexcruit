@@ -4,7 +4,11 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 
-public class Job implements Serializable {
+/**
+ * Represents a Job Vacancy posted by a Recruiter.
+ * Implements Comparable<Job> for alphabetical sorting by title.
+ */
+public class Job implements Comparable<Job>, Serializable {
     private static final long serialVersionUID = 1L;
 
     private String jobId;
@@ -39,10 +43,14 @@ public class Job implements Serializable {
         this.postedDate = LocalDate.now().toString();
     }
 
-
     public void displaySummary() {
-        System.out.printf("[%s] %-25s | Company: %-18s | Min CGPA: %-4.2f | Exp: %d yr(s) | Status: %s%n",
-                jobId, title, company, minCgpa, minExperience, (active ? "ACTIVE" : "CLOSED"));
+        System.out.printf("[%s] %-25s | Company: %-16s | Loc: %-14s | Min CGPA: %-4.2f | Status: %s%n",
+                jobId,
+                title.length() > 25 ? title.substring(0, 22) + "..." : title,
+                company.length() > 16 ? company.substring(0, 13) + "..." : company,
+                (location != null && location.length() > 14 ? location.substring(0, 11) + "..." : (location != null ? location : "Remote")),
+                minCgpa,
+                (active ? "ACTIVE" : "CLOSED"));
     }
 
     public void displayDetails() {
@@ -61,6 +69,22 @@ public class Job implements Serializable {
         System.out.println("================================================================================");
     }
 
+    /**
+     * Natural sorting order (Comparable): Alphabetically by Job Title, then by Job ID.
+     */
+    @Override
+    public int compareTo(Job other) {
+        if (other == null) {
+            return 1;
+        }
+        int titleCmp = (this.title != null ? this.title : "")
+                .compareToIgnoreCase(other.title != null ? other.title : "");
+        if (titleCmp != 0) {
+            return titleCmp;
+        }
+        return (this.jobId != null ? this.jobId : "")
+                .compareToIgnoreCase(other.jobId != null ? other.jobId : "");
+    }
 
     public String getJobId() {
         return jobId;

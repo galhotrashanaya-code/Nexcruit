@@ -1,0 +1,14 @@
+# Compiled bytecode and IDE files
+bin/
+*.class
+.DS_Store
+src/.DS_Store
+
+# Private configuration and credentials (NEVER commit passwords)
+config/db.properties
+*.env
+
+# Runtime generated exports, backups, and local binary state
+exports/
+backups/
+data/

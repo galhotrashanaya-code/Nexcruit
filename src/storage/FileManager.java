@@ -10,6 +10,8 @@ import interviews.Interview;
 import interviews.InterviewManager;
 import jobs.Job;
 import jobs.JobManager;
+import notifications.NotificationManager;
+import prep.QuizManager;
 import utils.ConsoleUI;
 
 import java.io.File;
@@ -21,11 +23,8 @@ import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 
 /**
- * Handles File Handling and Object Serialization using standard Java I/O streams.
- * Concepts used:
- * - File Handling (File class, mkdirs())
- * - Object Serialization (ObjectOutputStream and ObjectInputStream)
- * - Exception Handling (IOException, ClassNotFoundException)
+ * Handles File Handling and Object Serialization using standard Java byte I/O streams.
+ * Module 4 Owner: Sanchi
  */
 public class FileManager {
 
@@ -33,34 +32,51 @@ public class FileManager {
     private static final String DATA_FILE = "data" + File.separator + "nexcruit_data.dat";
 
     public FileManager() {
-        // Ensure data directory exists
         File dir = new File(DATA_DIR);
         if (!dir.exists()) {
             dir.mkdirs();
         }
     }
 
-    // Saves the entire application state into a binary file
     public boolean saveData(AuthManager authManager, JobManager jobManager,
                             ApplicationManager applicationManager, InterviewManager interviewManager) {
-        DataStore store = new DataStore(
-                authManager.getAllUsers(),
-                jobManager.getAllJobs(),
-                applicationManager.getAllApplications(),
-                interviewManager.getAllInterviews()
-        );
+        return saveData(authManager, jobManager, applicationManager, interviewManager, null, null);
+    }
 
-        File dir = new File(DATA_DIR);
-        if (!dir.exists()) {
-            dir.mkdirs();
+    public boolean saveData(AuthManager authManager, JobManager jobManager,
+                            ApplicationManager applicationManager, InterviewManager interviewManager,
+                            QuizManager quizManager, NotificationManager notificationManager) {
+        DataStore store = buildDataStore(authManager, jobManager, applicationManager,
+                interviewManager, quizManager, notificationManager);
+        return writeDataStoreToFile(store, DATA_FILE);
+    }
+
+    public DataStore buildDataStore(AuthManager authManager, JobManager jobManager,
+                                    ApplicationManager applicationManager, InterviewManager interviewManager,
+                                    QuizManager quizManager, NotificationManager notificationManager) {
+        return new DataStore(
+                authManager != null ? authManager.getAllUsers() : null,
+                jobManager != null ? jobManager.getAllJobs() : null,
+                applicationManager != null ? applicationManager.getAllApplications() : null,
+                interviewManager != null ? interviewManager.getAllInterviews() : null,
+                authManager != null ? authManager.getLoginHistory() : null,
+                jobManager != null ? jobManager.getAllFavouritesMap() : null,
+                quizManager != null ? quizManager.getAllResults() : null,
+                notificationManager != null ? notificationManager.getAllNotifications() : null
+        );
+    }
+
+    public boolean writeDataStoreToFile(DataStore store, String targetPath) {
+        File target = new File(targetPath);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists()) {
+            parent.mkdirs();
         }
 
-        try {
-            FileOutputStream fileOut = new FileOutputStream(DATA_FILE);
-            ObjectOutputStream out = new ObjectOutputStream(fileOut);
+        try (FileOutputStream fileOut = new FileOutputStream(target);
+             ObjectOutputStream out = new ObjectOutputStream(fileOut)) {
             out.writeObject(store);
-            out.close();
-            fileOut.close();
+            out.flush();
             return true;
         } catch (IOException e) {
             ConsoleUI.printError("Could not save data to file: " + e.getMessage());
@@ -68,31 +84,18 @@ public class FileManager {
         }
     }
 
-    // Loads previously saved application data or seeds default demo data if no file exists
     public DataStore loadData() {
         File file = new File(DATA_FILE);
         if (!file.exists() || file.length() == 0) {
             ConsoleUI.printInfo("Initializing starter accounts and sample job data...");
             DataStore starter = createInitialSeedData();
-            // Automatically save starter data so file is created
-            try {
-                FileOutputStream fileOut = new FileOutputStream(DATA_FILE);
-                ObjectOutputStream out = new ObjectOutputStream(fileOut);
-                out.writeObject(starter);
-                out.close();
-                fileOut.close();
-            } catch (IOException ignored) {
-            }
+            writeDataStoreToFile(starter, DATA_FILE);
             return starter;
         }
 
-        try {
-            FileInputStream fileIn = new FileInputStream(DATA_FILE);
-            ObjectInputStream in = new ObjectInputStream(fileIn);
+        try (FileInputStream fileIn = new FileInputStream(file);
+             ObjectInputStream in = new ObjectInputStream(fileIn)) {
             Object obj = in.readObject();
-            in.close();
-            fileIn.close();
-
             if (obj instanceof DataStore) {
                 return (DataStore) obj;
             }
@@ -105,20 +108,42 @@ public class FileManager {
         return createInitialSeedData();
     }
 
-    // Seeds realistic starter data for college project demonstration
+    public void restoreManagersFromDataStore(DataStore store, AuthManager authManager, JobManager jobManager,
+                                             ApplicationManager applicationManager, InterviewManager interviewManager,
+                                             QuizManager quizManager, NotificationManager notificationManager) {
+        if (store == null) return;
+        if (authManager != null) {
+            authManager.restoreUsers(store.getUsers());
+            authManager.restoreLoginHistory(store.getLoginHistory());
+        }
+        if (jobManager != null) {
+            jobManager.restoreJobs(store.getJobs());
+            jobManager.restoreFavourites(store.getFavouriteJobs());
+        }
+        if (applicationManager != null) {
+            applicationManager.restoreApplications(store.getApplications());
+        }
+        if (interviewManager != null) {
+            interviewManager.restoreInterviews(store.getInterviews());
+        }
+        if (quizManager != null) {
+            quizManager.restoreResults(store.getPreparationResults());
+        }
+        if (notificationManager != null) {
+            notificationManager.restoreNotifications(store.getNotifications());
+        }
+    }
+
     public DataStore createInitialSeedData() {
         DataStore store = new DataStore();
 
-        // 1. Admin account
         Admin admin = new Admin("ADM-101", "System Administrator", "admin@nexcruit.com", "admin123");
         store.getUsers().add(admin);
 
-        // 2. Recruiter account
         Recruiter recruiter = new Recruiter("REC-101", "Sarah Jenkins", "sarah@techcorp.com", "recruiter123",
                 "TechCorp Solutions", "Engineering Talent Acquisition", "+1-555-0199");
         store.getUsers().add(recruiter);
 
-        // 3. Candidates with varied skills and CGPA
         ArrayList<String> alexSkills = new ArrayList<String>();
         alexSkills.add("Java");
         alexSkills.add("Spring Boot");
@@ -148,7 +173,6 @@ public class FileManager {
         store.getUsers().add(priya);
         store.getUsers().add(devon);
 
-        // 4. Sample Job with Minimum CGPA 7.50
         ArrayList<String> jobSkills = new ArrayList<String>();
         jobSkills.add("Java");
         jobSkills.add("Spring Boot");
@@ -169,7 +193,6 @@ public class FileManager {
         store.getJobs().add(job1);
         store.getJobs().add(job2);
 
-        // 5. Initial Applications demonstrating both eligible and ineligible candidates
         Application app1 = new Application("APP-101", "JOB-101", "CAN-101");
         app1.setMatchScore(100.0);
         app1.setCgpaEligible(true);
@@ -177,12 +200,16 @@ public class FileManager {
 
         Application app2 = new Application("APP-102", "JOB-101", "CAN-102");
         app2.setMatchScore(25.0);
-        app2.setCgpaEligible(false); // Fails 7.50 CGPA requirement!
+        app2.setCgpaEligible(false);
         app2.setRemarks("Ineligible: Candidate CGPA (6.80) below mandatory requirement (7.50)");
 
         store.getApplications().add(app1);
         store.getApplications().add(app2);
 
         return store;
+    }
+
+    public String getDataFilePath() {
+        return DATA_FILE;
     }
 }

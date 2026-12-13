@@ -1,6 +1,10 @@
 package interviews;
 
+import applications.ApplicationManager;
+import exceptions.DuplicateSlotException;
 import exceptions.InvalidInputException;
+import notifications.NotificationManager;
+import utils.ApplicationStatus;
 import utils.InputValidator;
 
 import java.io.Serializable;
@@ -9,11 +13,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 
 /**
- * Manages scheduling and updating interviews for shortlisted candidates.
- * Concepts used:
- * - LinkedHashMap and ArrayList
- * - Custom Exceptions (InvalidInputException)
- * - Simple loops and if-else logic
+ * Manages scheduling, duplicate slot prevention, performance feedback, and application status sync.
+ * Module 3 Owner: Shanaya
  */
 public class InterviewManager implements Serializable {
     private static final long serialVersionUID = 1L;
@@ -26,11 +27,32 @@ public class InterviewManager implements Serializable {
         this.interviewCounter = 101;
     }
 
-    // Schedules a new interview round
-    public Interview scheduleInterview(String applicationId, String candidateId, String jobId,
-                                       String recruiterId, InterviewRound round,
-                                       String scheduledDateTime, String mode)
-            throws InvalidInputException {
+    /**
+     * Checks if a candidate already has an active scheduled interview at the given date & time.
+     */
+    public boolean hasDuplicateSlot(String candidateId, String scheduledDateTime) {
+        if (candidateId == null || scheduledDateTime == null) {
+            return false;
+        }
+        String cleanCand = candidateId.trim();
+        String cleanTime = scheduledDateTime.trim();
+        for (Interview i : interviewsMap.values()) {
+            if (i.getCandidateId().equalsIgnoreCase(cleanCand)
+                    && i.getScheduledDateTime().equalsIgnoreCase(cleanTime)
+                    && i.getStatus() == InterviewStatus.SCHEDULED) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Schedules a new interview round while preventing duplicate slots for the same candidate.
+     */
+    public synchronized Interview scheduleInterview(String applicationId, String candidateId, String jobId,
+                                                    String recruiterId, InterviewRound round,
+                                                    String scheduledDateTime, String mode)
+            throws InvalidInputException, DuplicateSlotException {
 
         if (!InputValidator.isNonEmpty(applicationId)) {
             throw new InvalidInputException("Application ID cannot be empty.");
@@ -48,9 +70,12 @@ public class InterviewManager implements Serializable {
             throw new InvalidInputException("Scheduled date and time cannot be empty.");
         }
 
-        String interviewId = "INT-" + interviewCounter;
-        interviewCounter++;
+        if (hasDuplicateSlot(candidateId, scheduledDateTime)) {
+            throw new DuplicateSlotException("Candidate " + candidateId.trim().toUpperCase()
+                    + " already has an interview scheduled at " + scheduledDateTime.trim() + ".");
+        }
 
+        String interviewId = "INT-" + interviewCounter++;
         Interview interview = new Interview(interviewId, applicationId.trim().toUpperCase(),
                 candidateId.trim().toUpperCase(), jobId.trim().toUpperCase(),
                 recruiterId != null ? recruiterId.trim().toUpperCase() : "REC-UNKNOWN",
@@ -60,13 +85,11 @@ public class InterviewManager implements Serializable {
         return interview;
     }
 
-    // Lookup interview by ID
     public Interview getInterviewById(String interviewId) {
         if (interviewId == null) return null;
         return interviewsMap.get(interviewId.trim().toUpperCase());
     }
 
-    // Get all interviews for a specific candidate
     public ArrayList<Interview> getInterviewsByCandidate(String candidateId) {
         ArrayList<Interview> list = new ArrayList<Interview>();
         if (candidateId == null) return list;
@@ -79,7 +102,6 @@ public class InterviewManager implements Serializable {
         return list;
     }
 
-    // Get all interviews conducted by a specific recruiter
     public ArrayList<Interview> getInterviewsByRecruiter(String recruiterId) {
         ArrayList<Interview> list = new ArrayList<Interview>();
         if (recruiterId == null) return list;
@@ -92,26 +114,83 @@ public class InterviewManager implements Serializable {
         return list;
     }
 
-    // Updates interview result status (e.g. PASSED, FAILED) and interviewer feedback
-    public boolean updateInterviewStatus(String interviewId, InterviewStatus newStatus, String feedback) {
-        Interview interview = getInterviewById(interviewId);
-        if (interview != null && newStatus != null) {
-            interview.setStatus(newStatus);
-            if (feedback != null && !feedback.trim().isEmpty()) {
-                interview.setFeedback(feedback.trim());
+    public ArrayList<Interview> getInterviewsByApplication(String applicationId) {
+        ArrayList<Interview> list = new ArrayList<Interview>();
+        if (applicationId == null) return list;
+        for (Interview i : interviewsMap.values()) {
+            if (applicationId.equalsIgnoreCase(i.getApplicationId())) {
+                list.add(i);
             }
-            return true;
         }
-        return false;
+        return list;
     }
 
-    // Returns all interviews
-    public ArrayList<Interview> getAllInterviews() {
+    public synchronized ArrayList<Interview> getScheduledReminders(String candidateId) {
+        ArrayList<Interview> list = new ArrayList<Interview>();
+        for (Interview i : interviewsMap.values()) {
+            boolean matchesCandidate = (candidateId == null || candidateId.equalsIgnoreCase(i.getCandidateId()));
+            if (matchesCandidate && i.getStatus() == InterviewStatus.SCHEDULED) {
+                list.add(i);
+            }
+        }
+        return list;
+    }
+
+    public boolean updateInterviewStatus(String interviewId, InterviewStatus newStatus, String feedback) {
+        return updateInterviewStatus(interviewId, newStatus, feedback, 0, null, null);
+    }
+
+    /**
+     * Updates interview status, rating, feedback, and automatically synchronizes ApplicationStatus & Notifications.
+     */
+    public synchronized boolean updateInterviewStatus(String interviewId, InterviewStatus newStatus, String feedback,
+                                                      int performanceRating, ApplicationManager applicationManager,
+                                                      NotificationManager notificationManager) {
+        Interview interview = getInterviewById(interviewId);
+        if (interview == null || newStatus == null) {
+            return false;
+        }
+
+        interview.setStatus(newStatus);
+        if (feedback != null && !feedback.trim().isEmpty()) {
+            interview.setFeedback(feedback.trim());
+        }
+        if (performanceRating > 0 && performanceRating <= 10) {
+            interview.setPerformanceRating(performanceRating);
+        }
+        interview.addHistoryEntry("Status -> " + newStatus.name()
+                + (performanceRating > 0 ? " | Rating: " + performanceRating + "/10" : "")
+                + " | Notes: " + interview.getFeedback());
+
+        // Maintain automatic consistency between Interview outcome and ApplicationStatus
+        if (applicationManager != null) {
+            if (newStatus == InterviewStatus.FAILED) {
+                applicationManager.updateStatus(interview.getApplicationId(), ApplicationStatus.REJECTED,
+                        "Rejected after " + interview.getRound().name() + ": " + interview.getFeedback());
+            } else if (newStatus == InterviewStatus.PASSED && interview.getRound() == InterviewRound.FINAL_ROUND) {
+                applicationManager.updateStatus(interview.getApplicationId(), ApplicationStatus.SELECTED,
+                        "Selected after passing Final Round: " + interview.getFeedback());
+            } else if (newStatus == InterviewStatus.PASSED) {
+                applicationManager.updateStatus(interview.getApplicationId(), ApplicationStatus.SHORTLISTED,
+                        "Passed " + interview.getRound().name() + " (" + interview.getPerformanceRating() + "/10) - Eligible for next round");
+            }
+        }
+
+        if (notificationManager != null) {
+            notificationManager.addNotification(interview.getCandidateId(),
+                    "Interview Result Update (" + interview.getInterviewId() + ")",
+                    "Your " + interview.getRound().name() + " for Job " + interview.getJobId()
+                            + " is now marked: " + newStatus.name());
+        }
+
+        return true;
+    }
+
+    public synchronized ArrayList<Interview> getAllInterviews() {
         return new ArrayList<Interview>(interviewsMap.values());
     }
 
-    // Restores interviews from file
-    public void restoreInterviews(Collection<Interview> loadedInterviews) {
+    public synchronized void restoreInterviews(Collection<Interview> loadedInterviews) {
         interviewsMap.clear();
         if (loadedInterviews == null) return;
 
