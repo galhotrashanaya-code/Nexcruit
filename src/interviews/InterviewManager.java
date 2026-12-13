@@ -8,13 +8,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 
-/**
- * Manages scheduling and updating interviews for shortlisted candidates.
- * Concepts used:
- * - LinkedHashMap and ArrayList
- * - Custom Exceptions (InvalidInputException)
- * - Simple loops and if-else logic
- */
+
 public class InterviewManager implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -26,7 +20,7 @@ public class InterviewManager implements Serializable {
         this.interviewCounter = 101;
     }
 
-    // Schedules a new interview round
+    
     public Interview scheduleInterview(String applicationId, String candidateId, String jobId,
                                        String recruiterId, InterviewRound round,
                                        String scheduledDateTime, String mode)
@@ -60,13 +54,13 @@ public class InterviewManager implements Serializable {
         return interview;
     }
 
-    // Lookup interview by ID
+    
     public Interview getInterviewById(String interviewId) {
         if (interviewId == null) return null;
         return interviewsMap.get(interviewId.trim().toUpperCase());
     }
 
-    // Get all interviews for a specific candidate
+    
     public ArrayList<Interview> getInterviewsByCandidate(String candidateId) {
         ArrayList<Interview> list = new ArrayList<Interview>();
         if (candidateId == null) return list;
@@ -79,7 +73,7 @@ public class InterviewManager implements Serializable {
         return list;
     }
 
-    // Get all interviews conducted by a specific recruiter
+    
     public ArrayList<Interview> getInterviewsByRecruiter(String recruiterId) {
         ArrayList<Interview> list = new ArrayList<Interview>();
         if (recruiterId == null) return list;
@@ -92,7 +86,7 @@ public class InterviewManager implements Serializable {
         return list;
     }
 
-    // Updates interview result status (e.g. PASSED, FAILED) and interviewer feedback
+    
     public boolean updateInterviewStatus(String interviewId, InterviewStatus newStatus, String feedback) {
         Interview interview = getInterviewById(interviewId);
         if (interview != null && newStatus != null) {
@@ -105,12 +99,12 @@ public class InterviewManager implements Serializable {
         return false;
     }
 
-    // Returns all interviews
+    
     public ArrayList<Interview> getAllInterviews() {
         return new ArrayList<Interview>(interviewsMap.values());
     }
 
-    // Restores interviews from file
+    
     public void restoreInterviews(Collection<Interview> loadedInterviews) {
         interviewsMap.clear();
         if (loadedInterviews == null) return;

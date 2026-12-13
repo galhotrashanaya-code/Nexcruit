@@ -2,13 +2,7 @@ package interviews;
 
 import java.io.Serializable;
 
-/**
- * Represents a scheduled interview between a Recruiter and Candidate.
- * Concepts used:
- * - Encapsulation (private fields with getters and setters)
- * - Enums (InterviewRound, InterviewStatus)
- * - Serializable
- */
+
 public class Interview implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -38,13 +32,13 @@ public class Interview implements Serializable {
         this.feedback = "Interview scheduled. Awaiting completion.";
     }
 
-    // Displays summary row for console tables
+    
     public void displaySummary() {
         System.out.printf("[%s] Job: %-8s | Candidate: %-8s | Round: %-18s | Date: %-16s | Status: %s%n",
                 interviewId, jobId, candidateId, round.name(), scheduledDateTime, status.name());
     }
 
-    // Displays detailed card for interview review
+    
     public void displayDetails() {
         System.out.println("================================================================================");
         System.out.println(" Interview ID     : " + interviewId);
@@ -60,7 +54,7 @@ public class Interview implements Serializable {
         System.out.println("================================================================================");
     }
 
-    // Getters and Setters
+    
     public String getInterviewId() {
         return interviewId;
     }

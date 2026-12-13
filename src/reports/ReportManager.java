@@ -13,14 +13,6 @@ import utils.ApplicationStatus;
 import utils.ConsoleUI;
 
 import java.util.ArrayList;
-
-/**
- * Generates recruitment reports and statistics using simple loops and counters.
- * Concepts used:
- * - Simple for-each loops (No complex streams)
- * - Basic counting variables
- * - String formatting (printf)
- */
 public class ReportManager {
 
     private AuthManager authManager;
@@ -36,7 +28,7 @@ public class ReportManager {
         this.interviewManager = interviewManager;
     }
 
-    // Prints high-level system summary
+    
     public void printExecutiveSummary() {
         ArrayList<Job> allJobs = jobManager.getAllJobs();
         ArrayList<Application> allApps = applicationManager.getAllApplications();

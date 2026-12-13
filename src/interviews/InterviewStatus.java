@@ -2,10 +2,7 @@ package interviews;
 
 import java.io.Serializable;
 
-/**
- * Enum representing the status of an interview.
- * Concept used: Java Enum and Serializable.
- */
+
 public enum InterviewStatus implements Serializable {
     SCHEDULED("Interview Scheduled"),
     COMPLETED("Interview Completed"),

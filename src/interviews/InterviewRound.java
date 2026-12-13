@@ -2,10 +2,7 @@ package interviews;
 
 import java.io.Serializable;
 
-/**
- * Enum representing the rounds of an interview.
- * Concept used: Java Enum and Serializable.
- */
+
 public enum InterviewRound implements Serializable {
     TECHNICAL_ROUND_1("Technical Round 1 (Coding & Core Java)"),
     TECHNICAL_ROUND_2("Technical Round 2 (System Design & Frameworks)"),

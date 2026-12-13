@@ -2,11 +2,7 @@ package utils;
 
 import java.util.Scanner;
 
-/**
- * Helper class for terminal UI printing and beginner-friendly, crash-proof Scanner input.
- * Handles invalid numbers and blank inputs with simple while-loops and try-catch blocks.
- * Concept used: Scanner, Exception Handling (NumberFormatException), Static Methods.
- */
+
 public final class ConsoleUI {
 
     private ConsoleUI() {
@@ -55,7 +51,7 @@ public final class ConsoleUI {
         }
     }
 
-    // Reads an integer safely without crashing if user types letters
+    
     public static int readInt(Scanner scanner, String prompt, int min, int max) {
         while (true) {
             System.out.print(prompt);
@@ -80,7 +76,7 @@ public final class ConsoleUI {
         }
     }
 
-    // Reads a double safely (e.g. for CGPA) without crashing
+    
     public static double readDouble(Scanner scanner, String prompt, double min, double max) {
         while (true) {
             System.out.print(prompt);
@@ -105,7 +101,7 @@ public final class ConsoleUI {
         }
     }
 
-    // Reads a string, with optional required check
+    
     public static String readString(Scanner scanner, String prompt, boolean required) {
         while (true) {
             System.out.print(prompt);
@@ -121,7 +117,7 @@ public final class ConsoleUI {
         }
     }
 
-    // Reads and validates an email address
+    
     public static String readEmail(Scanner scanner, String prompt) {
         while (true) {
             System.out.print(prompt);
