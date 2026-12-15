@@ -1,12 +1,5 @@
 package auth;
 
-/**
- * Subclass representing a System Administrator.
- * Has root privileges to view all users, recruiters, and platform statistics.
- * Concepts used:
- * - Inheritance (extends User)
- * - Method Overriding (implements displayProfile())
- */
 public class Admin extends User {
     private static final long serialVersionUID = 1L;
 
